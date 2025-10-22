@@ -1,13 +1,11 @@
-import java.util.Scanner;
-import java.util.Arrays;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Scanner;
 
 public class Terminal {
-  static Parser parser = new Parser();
-
   static File currentDirectory = new File(System.getProperty("user.dir"));
 
   public static String pwd() {
@@ -80,10 +78,9 @@ public class Terminal {
     }
   }
 
-  public static void cat(String[] args) {
+  public static String cat(String[] args) {
     if (args.length < 1 || args.length > 2) {
-      System.out.println("Command 'cat' takes one or two arguments.");
-      return;
+      throw new IllegalArgumentException("Command 'cat' takes one or two arguments.");
     }
 
     StringBuilder content = new StringBuilder();
@@ -101,8 +98,7 @@ public class Terminal {
 
       // Check if file exists
       if (!file.exists() || !file.isFile()) {
-        System.out.println("Error: File not found: " + filePath);
-        return;
+        throw new IllegalArgumentException("File not found: " + filePath);
       }
 
       try {
@@ -114,109 +110,87 @@ public class Terminal {
         }
         scanner.close();
       } catch (Exception e) {
-        System.out.println("Error reading file: " + e.getMessage());
-        return;
+        throw new IllegalArgumentException("Error reading file: " + filePath);
       }
     }
-
-    System.out.print(content.toString());
-
+    return content.toString();
   }
 
-  public static String[] ls() {
+  public static String ls() {
     File[] files = currentDirectory.listFiles();
+    StringBuilder result = new StringBuilder();
 
     if (files == null || files.length == 0) {
-      System.out.println("Directory is empty.");
-      return new String[0];
+      return null;
     }
     Arrays.sort(files, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
     String[] fileNames = new String[files.length];
     for (int i = 0; i < files.length; i++) {
       fileNames[i] = files[i].getName();
     }
-
     for (String name : fileNames) {
-      System.out.println(name);
+      result.append(name).append("\n");
     }
+    return result.toString();
 
-    return fileNames;
   }
 
   public static void main(String[] args) {
     Scanner scanner = new Scanner(System.in);
     while (true) {
+      Parser parser = new Parser();
       System.out.print("> ");
       String input = scanner.nextLine();
       input = input.trim();
-      parser.parse(input);
-      if (parser.getCommandName().isEmpty())
-        continue;
-      if (parser.getCommandName().equals("pwd")) {
-        if (parser.getArgs().length != 0) {
-          System.out.println("Command 'pwd' must have no arguments.");
+      try {
+        if (!parser.parse(input))
           continue;
+        String result = switch (parser.getCommandName()) {
+          case "pwd" -> pwd();
+          case "cd" -> {
+            cd(parser.getArgs());
+            yield "";
+          }
+          case "ls" -> ls();
+          case "touch" -> {
+            touch(parser.getArgs());
+            yield "";
+          }
+          case "cat" -> cat(parser.getArgs());
+          case "wc" -> wc(parser.getArgs()[0]);
+          case "exit" -> {
+            System.out.println("Exiting terminal.");
+            scanner.close();
+            System.exit(0);
+            yield "";
+          }
+          default -> throw new IllegalArgumentException("Unknown command: " + parser.getCommandName());
+        };
+
+        if (parser.hasRedirection()) {
+          System.out.println("Redirecting output to: " + parser.getRedirectFile());
+          if (parser.isAppend()) {
+            appendOutput(result, parser.getRedirectFile());
+          } else {
+            redirectOutput(result, parser.getRedirectFile());
+          }
+        } else {
+          System.out.println(result);
         }
-        System.out.println(pwd());
-      } else if (parser.getCommandName().equals("cd")) {
-        if (parser.getArgs().length > 1) {
-          System.out.println("Command 'cd' must have no more than 1 argument.");
-          continue;
-        }
-        cd(parser.getArgs());
-      } else if (parser.getCommandName().equals("ls")) {
-        if (parser.getArgs().length != 0) {
-          System.out.println("Command 'ls' must have no arguments.");
-          continue;
-        }
-        ls();
-      } else if (parser.getCommandName().equals("mkdir")) {
-        System.out.println("lol4");
-      } else if (parser.getCommandName().equals("rmdir")) {
-        System.out.println("lol5");
-      } else if (parser.getCommandName().equals("touch")) {
-        touch(parser.getArgs());
-      } else if (parser.getCommandName().equals("cp")) {
-        System.out.println("lol7");
-      } else if (parser.getCommandName().equals("cp -r")) {
-        System.out.println("lol8");
-      } else if (parser.getCommandName().equals("rm")) {
-        System.out.println("lol9");
-      } else if (parser.getCommandName().equals("cat")) {
-        cat(parser.getArgs());
-      } else if (parser.getCommandName().equals("wc")) {
-        System.out.println("lol11");
-      } else if (parser.getCommandName().equals("echo")) {
-        System.out.println("lol12");
-      } else if (parser.getCommandName().equals("zip")) {
-        System.out.println("lol13");
-      } else if (parser.getCommandName().equals("unzip")) {
-        System.out.println("lol14");
-      } else if (parser.getCommandName().equals("exit")) {
-        if (parser.getArgs().length != 0) {
-          System.out.println("Command 'exit' must have no arguments.");
-          continue;
-        }
-        break;
-      } else {
-        System.out.println("Wrong command. Please try again.");
+
+      } catch (Exception e) {
+        System.out.println("Error: " + e.getMessage());
       }
-      System.out.println(parser.getCommandName());
-      for (int i = 0; i < parser.getArgs().length; i++) {
-        if (parser.getArgs()[i] == null) {
-          break;
-        }
-        System.out.println(parser.getArgs()[i]);
-      }
+
     }
   }
 
-  public String[] wc(String filePath) {
+  public static String wc(String filePath) {
     int wordsNumber = 0, charNumber = 0, linesNumber = 0;
     File file = new File(filePath);
     try {
       Scanner scanner = new Scanner(file);
-      String[] result = new String[4];
+      StringBuilder result = new StringBuilder();
 
       while (scanner.hasNextLine()) {
         linesNumber++;
@@ -226,37 +200,36 @@ public class Terminal {
       }
       scanner.close();
 
-      result[0] = Integer.toString(linesNumber);
-      result[1] = Integer.toString(wordsNumber);
-      result[2] = Integer.toString(charNumber);
-      result[3] = filePath;
+      result.append(linesNumber).append(" ")
+          .append(wordsNumber).append(" ")
+          .append(charNumber).append(" ")
+          .append(filePath).append("\n");
 
-      return result;
+      return result.toString();
 
     } catch (FileNotFoundException e) {
-      System.out.printf("Error: File %s not found. \n", filePath);
-      return null;
+      throw new IllegalArgumentException("File not found: " + filePath);
     }
 
   }
 
-  public void redirectOutput(String output, String filePath) {
+  public static void redirectOutput(String output, String filePath) {
     try {
       FileWriter writer = new FileWriter(filePath);
       writer.write(output);
       writer.close();
     } catch (IOException e) {
-      System.out.printf("Error: File writing to file %s \n", filePath);
+      throw new IllegalArgumentException("Error: File writing to file " + filePath);
     }
   }
 
-  public void appendOutput(String output, String filePath) {
+  public static void appendOutput(String output, String filePath) {
     try {
       FileWriter writer = new FileWriter(filePath, true);
       writer.write(output);
       writer.close();
     } catch (IOException e) {
-      System.out.printf("Error: File appending to file %s \n", filePath);
+      throw new IllegalArgumentException("Error: File appending to file " + filePath);
     }
   }
 }

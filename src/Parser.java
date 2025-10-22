@@ -28,6 +28,10 @@ public class Parser {
   };
 
   public boolean parse(String input) {
+    if (input == null || input.isEmpty()) {
+      return false;
+    }
+
     String[] splited = input.split("\\s+");
     this.commandName = splited[0];
     String[] args = Arrays.copyOfRange(splited, 1, splited.length);
@@ -41,18 +45,20 @@ public class Parser {
       args = Arrays.copyOfRange(args, 1, args.length);
     }
 
-    if (args[-2] == ">" || args[-2] == ">>") {
-      this.redirectFile = args[-1];
-      switch (args[-2]) {
+
+    if (args.length > 2 && (args[args.length - 2].equals(">") || args[args.length - 2].equals(">>"))) {
+      this.redirectFile = args[args.length - 1];
+      switch (args[args.length - 2]) {
         case ">" -> this.isAppend = false;
         case ">>" -> this.isAppend = true;
       }
       args = Arrays.copyOfRange(args, 0, args.length - 2);
     }
 
-    if (COMMANDS_LEAST_ARGS.get(this.commandName) > args.length - 1) {
+    if (COMMANDS_LEAST_ARGS.get(this.commandName) > args.length ) {
       throw new IllegalArgumentException("Not enough arguments for command: " + this.commandName);
     }
+    this.args = args;
     return true;
   }
 
