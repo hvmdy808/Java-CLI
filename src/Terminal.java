@@ -528,12 +528,44 @@ public class Terminal {
             yield "";
           }
           case "ls" -> ls();
+          case "mkdir" -> {
+            mkdir(parser.getArgs());
+            yield "";
+          }
+          case "rmdir" -> {
+            rmdir(parser.getArgs());
+            yield "";
+          }
           case "touch" -> {
             touch(parser.getArgs());
             yield "";
           }
+          case "rm" -> {
+            rm(parser.getArgs());
+            yield "";
+          }
           case "cat" -> cat(parser.getArgs());
           case "wc" -> wc(parser.getArgs()[0]);
+          case "cp" -> {
+            cp(parser.getArgs());
+            yield "";
+          }
+          case "cp -r" -> {
+            cpr(parser.getArgs());
+            yield "";
+          }
+          case "zip" -> {
+            zip(parser.getArgs());
+            yield "";
+          }
+          case "zip -r" -> {
+            zipr(parser.getArgs());
+            yield "";
+          }
+          case "unzip" -> {
+            unzip(parser.getArgs());
+            yield "";
+          }
           case "exit" -> {
             System.out.println("Exiting terminal.");
             scanner.close();

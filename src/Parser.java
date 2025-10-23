@@ -51,7 +51,7 @@ public class Parser {
     }
 
 
-    if (args.length > 2 && (args[args.length - 2].equals(">") || args[args.length - 2].equals(">>"))) {
+    if (args.length >= 2 && (args[args.length - 2].equals(">") || args[args.length - 2].equals(">>"))) {
       this.redirectFile = args[args.length - 1];
       switch (args[args.length - 2]) {
         case ">" -> this.isAppend = false;
