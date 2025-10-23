@@ -2,8 +2,15 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Scanner;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 
 public class Terminal {
   static File currentDirectory = new File(System.getProperty("user.dir"));
@@ -133,6 +140,375 @@ public class Terminal {
     }
     return result.toString();
 
+  }
+
+  public static void mkdir(String[] args) {
+    if (args.length == 0) {
+      System.out.println("Command 'mkdir' requires at least one argument.");
+      return;
+    }
+
+    for (String dirPath : args) {
+      File dir;
+      if (new File(dirPath).isAbsolute()) {
+        dir = new File(dirPath);
+      } else {
+        dir = new File(currentDirectory, dirPath);
+      }
+      if (dir.exists()) {
+        System.out.println("Directory already exists: " + dir.getPath());
+      } else if (dir.mkdirs()) {
+        System.out.println("Directory created: " + dir.getPath());
+      } else {
+        System.out.println("Failed to create directory: " + dir.getPath());
+      }
+    }
+  }
+
+  public static void rmdir(String[] args) {
+    if (args.length != 1) {
+      System.out.println("Command 'rmdir' takes exactly one argument.");
+      return;
+    }
+    String target = args[0].trim();
+    if (target.equals("*")) {
+      File[] files = currentDirectory.listFiles();
+      if (files == null || files.length == 0) {
+        System.out.println("No directories found in current directory.");
+        return;
+      }
+      boolean deletedAny = false;
+      for (File f : files) {
+        if (f.isDirectory() && f.list().length == 0) {
+          if (f.delete()) {
+            System.out.println("Deleted empty directory: " + f.getName());
+            deletedAny = true;
+          } else {
+            System.out.println("Failed to delete: " + f.getName());
+          }
+        }
+      }
+      if (!deletedAny) {
+        System.out.println("No empty directories found to delete.");
+      }
+      return;
+    }
+    File dir;
+    if (new File(target).isAbsolute()) {
+      dir = new File(target);
+    } else {
+      dir = new File(currentDirectory, target);
+    }
+    if (!dir.exists()) {
+      System.out.println("Error: Directory not found -> " + dir.getPath());
+      return;
+    }
+    if (!dir.isDirectory()) {
+      System.out.println("Error: Not a directory -> " + dir.getPath());
+      return;
+    }
+    if (dir.list().length > 0) {
+      System.out.println("Error: Directory not empty -> " + dir.getPath());
+      return;
+    }
+    if (dir.delete()) {
+      System.out.println("Directory deleted: " + dir.getPath());
+    } else {
+      System.out.println("Failed to delete directory: " + dir.getPath());
+    }
+  }
+
+  public static void rm(String[] args) {
+    if (args.length != 1) {
+      System.out.println("Command 'rm' takes exactly one argument.");
+      return;
+    }
+    String fileName = args[0].trim();
+    File file;
+    if (new File(fileName).isAbsolute()) {
+      file = new File(fileName);
+    } else {
+      file = new File(currentDirectory, fileName);
+    }
+    if (!file.exists()) {
+      System.out.println("Error: File not found -> " + file.getPath());
+      return;
+    }
+    if (file.isDirectory()) {
+      System.out.println("Error: '" + file.getName() + "' is a directory. Use rmdir instead.");
+      return;
+    }
+    if (file.delete()) {
+      System.out.println("File deleted: " + file.getName());
+    } else {
+      System.out.println("Error: Could not delete file -> " + file.getPath());
+    }
+  }
+
+  public static void cp(String[] args) {
+    try {
+      String filePath1 = args[0];
+      String filePath2 = args[1];
+
+      Path file1;
+      Path file2;
+
+      if (new File(filePath1).isAbsolute()) {
+        file1 = new File(filePath1).toPath();
+      } else {
+        file1 = new File(currentDirectory, filePath1).toPath();
+      }
+      if (new File(filePath2).isAbsolute()) {
+        file2 = new File(filePath2).toPath();
+      } else {
+        file2 = new File(currentDirectory, filePath2).toPath();
+      }
+
+      if(Files.isDirectory(file1) || Files.isDirectory(file2)) {
+        System.out.println("Only files are allowed not directories.");
+        return;
+      }
+      if(!Files.exists(file1)) {
+        System.out.println("File " + file1 + " does not exist.");
+      }else{
+        if(!Files.exists(file2.getParent())) {
+          System.out.println("cp: cannot create file — destination directory does not exist");
+        }else{
+          Files.copy(file1, file2, StandardCopyOption.REPLACE_EXISTING);
+        }
+      }
+    }catch (IOException e) {
+      System.out.println("Can not copy to destination directory: " + e.getMessage());
+    }
+  }
+
+  public static void cpr(String[] args) {
+    try {
+      Path src;
+      Path dest;
+
+      if (new File(args[0]).isAbsolute()) {
+        src = new File(args[0]).toPath();
+      } else {
+        src = new File(currentDirectory, args[0]).toPath();
+      }
+      if (new File(args[1]).isAbsolute()) {
+        dest = new File(args[1]).toPath();
+      } else {
+        dest = new File(currentDirectory, args[1]).toPath();
+      }
+
+      if(!Files.exists(dest)) {
+        Files.createDirectories(dest);
+      }
+
+      if(!Files.exists(src)) {
+        System.out.println("Directory " + src + " does not exist.");
+        return;
+      }
+
+      if(!Files.isDirectory(src) || !Files.isDirectory(dest)) {
+        System.out.println("Only directories are allowed not files.");
+        return;
+      }
+
+      Files.walk(src).forEach(path ->{
+        try {
+          Path destination = dest.resolve(src.relativize(path));
+          if(Files.isDirectory(path)){
+            if(!Files.exists(destination)) {
+              Files.createDirectories(destination);
+            }
+            return;
+          }
+          Files.copy(path, destination, StandardCopyOption.REPLACE_EXISTING);
+        }catch (Exception e) {
+          System.out.println("Error copying file: " + e.getMessage());
+        }
+      });
+    }catch (IOException e) {
+      System.out.println("Can not copy to destination directory: " + e.getMessage());
+    }
+
+  }
+
+  public static void zip(String[] args) {
+    Path archive;
+    String filename = args[0];
+    if (!filename.endsWith(".zip")) {
+      filename += ".zip";
+    }
+    if (new File(filename).isAbsolute()) {
+      archive = new File(filename).toPath();
+    } else {
+      archive = new File(currentDirectory, filename).toPath();
+    }
+
+    try {
+      Files.createDirectories(archive.getParent());
+    } catch (IOException e) {
+      System.out.println("Error creating archive directory: " + e.getMessage());
+      return;
+    }
+
+    if(Files.exists(archive)) {
+      System.out.println("Overwriting existing file: " + archive);
+    }
+    if (Files.isDirectory(archive)) {
+      System.out.println("You must enter a file name not directory");
+      return;
+    }
+
+    ArrayList<Path> paths = new ArrayList<>();
+    for (int i = 1; i < args.length; i++) {
+      File file = new File(currentDirectory, args[i]);
+      if (!file.exists()) {
+        System.out.println("Error: " + file.getPath() + " does not exist.");
+        return;
+      }
+      if (!file.isFile()) {
+        System.out.println("Error: " + file.getPath() + " is not a file.");
+        return;
+      }
+      Path path;
+      if (new File(args[i]).isAbsolute()) {
+        path = new File(args[i]).toPath();
+      } else {
+        path = new File(currentDirectory, args[i]).toPath();
+      }
+      paths.add(path);
+    }
+
+    try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(archive))) {
+      for (Path file : paths) {
+        ZipEntry ze = new ZipEntry(file.getFileName().toString());
+        zos.putNextEntry(ze);
+        Files.copy(file, zos);
+        zos.closeEntry();
+      }
+    }catch (IOException e) {
+      System.out.println("Can not create zip file: " + e.getMessage());
+    }
+  }
+
+  public static void zipr(String[] args) {
+    Path archive;
+    String filename = args[0];
+    if (!filename.endsWith(".zip")) {
+      filename += ".zip";
+    }
+    if (new File(filename).isAbsolute()) {
+      archive = new File(filename).toPath();
+    } else {
+      archive = new File(currentDirectory, filename).toPath();
+    }
+
+    try {
+      Files.createDirectories(archive.getParent());
+    } catch (IOException e) {
+      System.out.println("Error creating archive directory: " + e.getMessage());
+      return;
+    }
+
+    if(Files.exists(archive)) {
+      System.out.println("Overwriting existing file: " + archive);
+    }
+    if (Files.isDirectory(archive)) {
+      System.out.println("You must enter a file name not directory");
+      return;
+    }
+
+    Path dir;
+    if (new File(args[1]).isAbsolute()) {
+      dir = new File(args[1]).toPath();
+    }else {
+      dir = new File(currentDirectory, args[1]).toPath();
+    }
+
+    if(!Files.exists(dir)) {
+      System.out.println("Directory " + dir + " does not exist.");
+      return;
+    }
+    if (!Files.isDirectory(dir)) {
+      System.out.println("You must enter a directory name not a file");
+      return;
+    }
+
+    try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(archive))){
+      Files.walk(dir).forEach(path -> {
+        try {
+          if (Files.isDirectory(path)) return;
+          ZipEntry ze = new ZipEntry(dir.relativize(path).toString());
+          zos.putNextEntry(ze);
+          Files.copy(path, zos);
+          zos.closeEntry();
+        }catch (Exception e) {
+          System.out.println("Error walking file: " + e.getMessage());
+        }
+      });
+    } catch(IOException e){
+      System.out.println("Can not zip directory: " + e.getMessage());
+    }
+
+  }
+
+  public static void unzip(String[] args) {
+    Path archive;
+    String filename = args[0];
+    if (new File(filename).isAbsolute()) {
+      archive = new File(filename).toPath();
+    } else {
+      archive = new File(currentDirectory, filename).toPath();
+    }
+    if (Files.isDirectory(archive)) {
+      System.out.println("You must enter a file name not directory");
+      return;
+    }
+    if(!Files.exists(archive)) {
+      System.out.println("File " + filename + " does not exist.");
+      return;
+    }
+
+    String destName;
+    Path dest;
+    if (args.length > 1){
+      destName = args[2];
+      if(!args[1].equals("-d")){
+        System.out.println("Wrong argument: " + args[1]);
+        return;
+      }else {
+        if (new File(destName).isAbsolute()) {
+          dest = new File(destName).toPath();
+        } else {
+          dest = new File(currentDirectory, destName).toPath();
+        }
+      }
+    }else{
+      dest = currentDirectory.toPath();
+    }
+
+    try {
+      Files.createDirectories(dest);
+    } catch (IOException e) {
+      System.out.println("Cannot create destination directory: " + e.getMessage());
+      return;
+    }
+
+    try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(archive))){
+      ZipEntry ze;
+      while ((ze = zis.getNextEntry()) != null) {
+        Path outputFile = dest.resolve(ze.getName());
+        if (ze.isDirectory()) {
+          Files.createDirectories(outputFile);
+        } else {
+          Files.createDirectories(outputFile.getParent());
+          Files.copy(zis, outputFile, StandardCopyOption.REPLACE_EXISTING);
+        }
+        zis.closeEntry();
+      }
+    }catch (IOException e) {
+      System.out.println("Can not unzip file: " + e.getMessage());
+    }
   }
 
   public static void main(String[] args) {
