@@ -45,6 +45,11 @@ public class Parser {
       args = Arrays.copyOfRange(args, 1, args.length);
     }
 
+    if (this.commandName.equals("zip") && args.length > 2 && args[1].equals("-r")) {
+      this.commandName = "zip -r";
+      args = Arrays.copyOfRange(args, 1, args.length);
+    }
+
 
     if (args.length > 2 && (args[args.length - 2].equals(">") || args[args.length - 2].equals(">>"))) {
       this.redirectFile = args[args.length - 1];
