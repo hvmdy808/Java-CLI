@@ -22,6 +22,7 @@ public class Parser {
       put("cat", 1);
       put("wc", 1);
       put("zip", 1);
+      put("zip -r", 2);
       put("unzip", 1);
       put("exit", 0);
     }
