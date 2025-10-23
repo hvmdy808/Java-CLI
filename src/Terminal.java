@@ -187,7 +187,12 @@ public class Terminal {
 
   public static String wc(String filePath) {
     int wordsNumber = 0, charNumber = 0, linesNumber = 0;
-    File file = new File(filePath);
+    File file;
+    if (new File(filePath).isAbsolute()) {
+      file = new File(filePath);
+    } else {
+      file = new File(currentDirectory, filePath);
+    }
     try {
       Scanner scanner = new Scanner(file);
       StringBuilder result = new StringBuilder();
