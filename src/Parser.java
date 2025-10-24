@@ -41,12 +41,12 @@ public class Parser {
       throw new IllegalArgumentException("Unknown command: " + this.commandName);
     }
 
-    if (this.commandName.equals("cp") && args.length > 2 && args[1].equals("-r")) {
+    if (this.commandName.equals("cp") && args.length > 2 && args[0].equals("-r")) {
       this.commandName = "cp -r";
       args = Arrays.copyOfRange(args, 1, args.length);
     }
 
-    if (this.commandName.equals("zip") && args.length > 2 && args[1].equals("-r")) {
+    if (this.commandName.equals("zip") && args.length > 2 && args[0].equals("-r")) {
       this.commandName = "zip -r";
       args = Arrays.copyOfRange(args, 1, args.length);
     }
